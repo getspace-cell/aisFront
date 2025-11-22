@@ -1,183 +1,136 @@
 // src/services/api.ts
-
-import axios, { type AxiosInstance } from 'axios';
+import axios from 'axios'
 import type {
-  LoginCredentials,
-  RegisterData,
-  AuthResponse,
+  LoginRequest,
+  RegisterRequest,
+  TokenResponse,
   User,
   Vacancy,
-  VacancyCreate,
   Resume,
   UploadResumesResponse,
-  InterviewStage1,
-  VacancyQuestion,
-  InterviewSubmission,
-  InterviewResult
-} from '@/types';
+  InvitationResponse,
+  VacancyWithQuestions,
+  InterviewSubmitResponse,
+  InterviewStage1
+} from '@/types'
 
-class ApiService {
-  private api: AxiosInstance;
+const BASE_URL = 'http://localhost:8000/api/v1'
 
-  constructor() {
-    this.api = axios.create({
-      baseURL: 'http://localhost:8000/api/v1',
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    });
+const api = axios.create({
+  baseURL: BASE_URL,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+})
 
-    // Interceptor для добавления токена
-    this.api.interceptors.request.use((config) => {
-      const token = localStorage.getItem('access_token');
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-      return config;
-    });
+// Добавляем токен к каждому запросу
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('access_token')
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
+  return config
+})
 
-  // Auth
-  async register(data: RegisterData): Promise<AuthResponse> {
-    const response = await this.api.post<AuthResponse>('/register', data);
-    return response.data;
-  }
+export const authApi = {
+  login: (data: LoginRequest) =>
+    api.post<TokenResponse>('/login', data),
 
-  async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    const response = await this.api.post<AuthResponse>('/login', credentials);
-    return response.data;
-  }
+  register: (data: RegisterRequest) =>
+    api.post<TokenResponse>('/register', data),
 
-  async getProfile(): Promise<User> {
-    const response = await this.api.get<User>('/me');
-    return response.data;
-  }
-
-  // Vacancies
-  async getVacancies(openOnly = false): Promise<Vacancy[]> {
-    const response = await this.api.get<Vacancy[]>('/vacancies', {
-      params: { open_only: openOnly }
-    });
-    return response.data;
-  }
-
-  async getVacancy(vacancyId: number): Promise<Vacancy> {
-    const response = await this.api.get<Vacancy>(`/vacancies/${vacancyId}`);
-    return response.data;
-  }
-
-  async createVacancy(data: VacancyCreate): Promise<Vacancy> {
-    const response = await this.api.post<Vacancy>('/vacancies', data);
-    return response.data;
-  }
-
-  async updateVacancy(vacancyId: number, data: Partial<VacancyCreate>): Promise<Vacancy> {
-    const response = await this.api.put<Vacancy>(`/vacancies/${vacancyId}`, data);
-    return response.data;
-  }
-
-  async deleteVacancy(vacancyId: number): Promise<void> {
-    await this.api.delete(`/vacancies/${vacancyId}`);
-  }
-
-  // Resumes
-  async uploadResumes(vacancyId: number, zipFile: File): Promise<UploadResumesResponse> {
-    const formData = new FormData();
-    formData.append('zip_file', zipFile);
-
-    const response = await this.api.post<UploadResumesResponse>(
-      `/vacancies/${vacancyId}/upload_resumes`,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data'
-        }
-      }
-    );
-    return response.data;
-  }
-
-  async getResume(userId: number): Promise<Resume> {
-    const response = await this.api.get<Resume>(`/resumes/user/${userId}`);
-    return response.data;
-  }
-
-  async getMyResume(): Promise<Resume> {
-    const response = await this.api.get<Resume>('/resumes/my');
-    return response.data;
-  }
-
-  // Users
-  async getUsers(role?: string): Promise<User[]> {
-    const response = await this.api.get<User[]>('/users', {
-      params: role ? { role } : {}
-    });
-    return response.data;
-  }
-
-  async getUser(userId: number): Promise<User> {
-    const response = await this.api.get<User>(`/users/${userId}`);
-    return response.data;
-  }
-
-  // Interviews
-  async inviteCandidates(candidateIds: number[], vacancyId: number): Promise<any> {
-    const formData = new FormData();
-    candidateIds.forEach(id => formData.append('candidate_ids', id.toString()));
-    formData.append('vacancy_id', vacancyId.toString());
-
-    const response = await this.api.post('/interview/invite', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data'
-      }
-    });
-    return response.data;
-  }
-
-  async getInterviewQuestions(vacancyId: number): Promise<VacancyQuestion> {
-    const response = await this.api.get<VacancyQuestion>(
-      `/vacancies/${vacancyId}/interview`
-    );
-    return response.data;
-  }
-  
-  async getVacancyInterview(vacancyId: number): Promise<Vacancy> {
-    const response = await this.api.get(`/vacancies/${vacancyId}/interview`);
-    return response.data;
-  }
-
-  async submitInterview(
-    vacancyId: number,
-    videoFile: Blob,
-    textAnswers: string
-  ): Promise<InterviewResult> {
-    const formData = new FormData();
-    formData.append('video_file', videoFile, 'interview.mp4');
-    formData.append('text_answers', textAnswers);
-
-    const response = await this.api.post<InterviewResult>(
-      `/vacancies/${vacancyId}/submit_interview`,
-      formData,
-      {
-        headers: {
-          'Content-Type': 'multipart/form-data'
-        }
-      }
-    );
-    return response.data;
-  }
-
-  async getCandidateInterviews(candidateId: number): Promise<InterviewStage1[]> {
-    const response = await this.api.get<InterviewStage1[]>(
-      `/interviews/candidate/${candidateId}`
-    );
-    return response.data;
-  }
-
-  async getMyInterviews(): Promise<InterviewStage1[]> {
-    const response = await this.api.get<InterviewStage1[]>('/interviews/my');
-    return response.data;
-  }
+  getProfile: () =>
+    api.get<User>('/me'),
 }
 
-export const apiService = new ApiService();
+export const vacancyApi = {
+  getAll: () =>
+    api.get<Vacancy[]>('/vacancies'),
+
+  getById: (id: number) =>
+    api.get<Vacancy>(`/vacancies/${id}`),
+
+  create: (data: Partial<Vacancy>) =>
+    api.post<Vacancy>('/vacancies', data),
+
+  update: (id: number, data: Partial<Vacancy>) =>
+    api.put<Vacancy>(`/vacancies/${id}`, data),
+
+  delete: (id: number) =>
+    api.delete(`/vacancies/${id}`),
+
+  uploadResumes: (vacancyId: number, zipFile: File) => {
+    const formData = new FormData()
+    formData.append('zip_file', zipFile)
+    return api.post<UploadResumesResponse>(
+      `/vacancies/${vacancyId}/upload_resumes`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    )
+  },
+
+  getCandidates: (vacancyId: number) =>
+    api.get<User[]>(`/vacancies/${vacancyId}/candidates`),
+
+  getCandidatesStats: (vacancyId: number) =>
+    api.get(`/vacancies/${vacancyId}/candidates/stats`),
+
+  getInterviewQuestions: (vacancyId: number) =>
+    api.get<VacancyWithQuestions>(`/vacancies/${vacancyId}/interview`),
+
+  submitInterview: (vacancyId: number, videoFile: File, textAnswers: string) => {
+    const formData = new FormData()
+    formData.append('video_file', videoFile)
+    formData.append('text_answers', textAnswers)
+    return api.post<InterviewSubmitResponse>(
+      `/vacancies/${vacancyId}/submit_interview`,
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    )
+  },
+}
+
+export const interviewApi = {
+  invite: (candidateIds: number[], vacancyId: number) => {
+    const formData = new FormData()
+    candidateIds.forEach(id => formData.append('candidate_ids', id.toString()))
+    formData.append('vacancy_id', vacancyId.toString())
+    return api.post<InvitationResponse>(
+      '/interview/invite',
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    )
+  },
+
+  getMy: () =>
+    api.get<InterviewStage1[]>('/interviews/my'),
+
+  getByCandidate: (candidateId: number) =>
+    api.get<InterviewStage1[]>(`/interviews/candidate/${candidateId}`),
+}
+
+export const resumeApi = {
+  getMy: () =>
+    api.get<Resume>('/resumes/my'),
+
+  getByUserId: (userId: number) =>
+    api.get<Resume>(`/resumes/user/${userId}`),
+
+  create: (data: Partial<Resume>) =>
+    api.post<Resume>('/resumes', data),
+
+  updateMy: (data: Partial<Resume>) =>
+    api.put<Resume>('/resumes/my', data),
+}
+
+export const userApi = {
+  getAll: (role?: string) => {
+    const params = role ? { role } : {}
+    return api.get<User[]>('/users', { params })
+  },
+
+  getById: (id: number) =>
+    api.get<User>(`/users/${id}`),
+}
+
+export default api
