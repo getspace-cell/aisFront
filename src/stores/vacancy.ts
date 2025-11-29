@@ -2,7 +2,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Vacancy, User, InterviewStage1 } from '@/types'
-import { vacancyApi, interviewApi, resumeApi, userApi } from '@/services/api'
+import { vacancyApi, interviewApi} from '@/services/api'
 
 export const useVacancyStore = defineStore('vacancy', () => {
   const vacancies = ref<Vacancy[]>([])

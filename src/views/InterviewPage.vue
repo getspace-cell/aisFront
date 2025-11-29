@@ -77,6 +77,6 @@ onMounted(async () => {
 
     <!-- Interview Process Component -->
     <InterviewProcessComponent v-else-if="interviewStarted && vacancy" :vacancy="vacancy" :questions="questions"
-      :media-stream="mediaStream" @interview-completed="handleInterviewCompleted" />
+      :media-stream="mediaStream!" @interview-completed="handleInterviewCompleted" />
   </div>
 </template>

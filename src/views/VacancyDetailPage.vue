@@ -27,6 +27,8 @@ const selectedInterview = ref<InterviewStage1 | null>(null)
 const selectedCandidates = ref<number[]>([])
 const candidatesResumes = ref<Map<number, Resume>>(new Map())
 
+const fileInput = ref<HTMLInputElement | null>(null)
+
 const editForm = ref({
   position_title: '',
   job_description: '',
@@ -303,7 +305,7 @@ onMounted(async () => {
 
 
         <div v-if="vacancyStore.candidates.length === 0" class="py-12">
-          <div v-if="!uploading" @dragover.prevent @drop.prevent="handleDrop" @click="$refs.fileInput.click()"
+          <div v-if="!uploading" @dragover.prevent @drop.prevent="handleDrop" @click="fileInput?.click()"
             class="border-4 border-dashed border-gray-300 rounded-xl p-12 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition">
             <svg class="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

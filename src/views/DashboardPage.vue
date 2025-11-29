@@ -216,7 +216,7 @@ onMounted(async () => {
                   Вопросы для интервью
                 </label>
                 <div class="space-y-3">
-                  <div v-for="(question, index) in newVacancy.questions" :key="index" class="flex gap-2">
+                  <div v-for="(_, index) in newVacancy.questions" :key="index" class="flex gap-2">
                     <input v-model="newVacancy.questions[index]" type="text"
                       class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
                       :placeholder="`Вопрос ${index + 1}`" />

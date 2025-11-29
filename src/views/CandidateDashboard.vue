@@ -9,8 +9,7 @@ import { useRouter } from 'vue-router'
 const router = useRouter()
 const authStore = useAuthStore()
 const interviews = ref<InterviewStage1[]>([])
-const loading = ref(true)
-const error = ref('')
+
 
 
 const fetchInterviews = async () => {
