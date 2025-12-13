@@ -1,15 +1,22 @@
 // src/stores/vacancy.ts
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { Vacancy, User, InterviewStage1 } from '@/types'
-import { vacancyApi, interviewApi} from '@/services/api'
+import type {
+  Vacancy,
+  VacancyMatch,
+  VacancyMatchFilter,
+  VacancyCreateExtended,
+  InterviewStage1
+} from '@/types'
+import { vacancyApi, interviewApi } from '@/services/api'
 
 export const useVacancyStore = defineStore('vacancy', () => {
   const vacancies = ref<Vacancy[]>([])
   const currentVacancy = ref<Vacancy | null>(null)
-  const candidates = ref<User[]>([])
+  const matches = ref<VacancyMatch[]>([])
   const interviews = ref<InterviewStage1[]>([])
   const loading = ref(false)
+  const matchesLoading = ref(false)
 
   const fetchVacancies = async () => {
     loading.value = true
@@ -29,11 +36,6 @@ export const useVacancyStore = defineStore('vacancy', () => {
     try {
       const { data } = await vacancyApi.getById(id)
       currentVacancy.value = data
-
-      // Загружаем кандидатов если они есть
-      if (data.candidate_ids && data.candidate_ids.length > 0) {
-        await fetchCandidates(id)
-      }
     } catch (error) {
       console.error('Failed to fetch vacancy:', error)
       throw error
@@ -42,14 +44,20 @@ export const useVacancyStore = defineStore('vacancy', () => {
     }
   }
 
-  const createVacancy = async (vacancyData: Partial<Vacancy>) => {
+  const createVacancyWithMatching = async (vacancyData: VacancyCreateExtended) => {
+    loading.value = true
     try {
-      const { data } = await vacancyApi.create(vacancyData)
-      vacancies.value.push(data)
+      const { data } = await vacancyApi.createWithMatching(vacancyData)
+
+      // Обновляем список вакансий
+      await fetchVacancies()
+
       return data
     } catch (error) {
       console.error('Failed to create vacancy:', error)
       throw error
+    } finally {
+      loading.value = false
     }
   }
 
@@ -78,40 +86,78 @@ export const useVacancyStore = defineStore('vacancy', () => {
     }
   }
 
-  const uploadResumes = async (vacancyId: number, zipFile: File) => {
+  const fetchFilteredMatches = async (
+    vacancyId: number,
+    filters: VacancyMatchFilter = {}
+  ) => {
+    matchesLoading.value = true
     try {
-      const { data } = await vacancyApi.uploadResumes(vacancyId, zipFile)
-      // Обновляем текущую вакансию
-      await fetchVacancyById(vacancyId)
-      return data
+      const { data } = await vacancyApi.getFilteredCandidates(vacancyId, filters)
+      matches.value = data
+
+      // Загружаем интервью для приглашенных кандидатов
+      const invitedCandidates = data.filter(m => m.is_invited === 1)
+      if (invitedCandidates.length > 0) {
+        await fetchInterviewsForCandidates(invitedCandidates.map(m => m.candidate_id))
+      }
     } catch (error) {
-      console.error('Failed to upload resumes:', error)
+      console.error('Failed to fetch matches:', error)
       throw error
+    } finally {
+      matchesLoading.value = false
     }
   }
 
-  const fetchCandidates = async (vacancyId: number) => {
+  const fetchInterviewsForCandidates = async (candidateIds: number[]) => {
     try {
-      const { data } = await vacancyApi.getCandidates(vacancyId)
-      candidates.value = data
-
-      // Загружаем интервью для кандидатов
-      const interviewPromises = data.map(c =>
-        interviewApi.getByCandidate(c.user_id).catch(() => ({ data: [] }))
+      const promises = candidateIds.map(id =>
+        interviewApi.getByCandidate(id).catch(() => ({ data: [] }))
       )
-      const interviewsData = await Promise.all(interviewPromises)
-      interviews.value = interviewsData.flatMap(r => r.data)
+      const results = await Promise.all(promises)
+      interviews.value = results.flatMap(r => r.data)
     } catch (error) {
-      console.error('Failed to fetch candidates:', error)
+      console.error('Failed to fetch interviews:', error)
+    }
+  }
+
+  const rejectCandidate = async (
+    vacancyId: number,
+    candidateId: number,
+    reason?: string
+  ) => {
+    try {
+      await vacancyApi.rejectCandidate(vacancyId, candidateId, reason)
+
+      // Обновляем локальное состояние
+      const match = matches.value.find(m =>
+        m.vacancy_id === vacancyId && m.candidate_id === candidateId
+      )
+      if (match) {
+        match.is_rejected = 1
+      }
+    } catch (error) {
+      console.error('Failed to reject candidate:', error)
       throw error
     }
   }
 
-  const inviteCandidates = async (vacancyId: number, candidateIds: number[]) => {
+  const inviteSelectedCandidates = async (
+    vacancyId: number,
+    candidateIds: number[]
+  ) => {
     try {
-      const { data } = await interviewApi.invite(candidateIds, vacancyId)
-      // Обновляем интервью
-      await fetchCandidates(vacancyId)
+      console.log('жопа хуй')
+      const { data } = await vacancyApi.inviteSelected(vacancyId, candidateIds)
+      // Обновляем локальное состояние
+      candidateIds.forEach(candidateId => {
+        const match = matches.value.find(m =>
+          m.vacancy_id === vacancyId && m.candidate_id === candidateId
+        )
+        if (match) {
+          match.is_invited = 1
+        }
+      })
+
       return data
     } catch (error) {
       console.error('Failed to invite candidates:', error)
@@ -126,20 +172,26 @@ export const useVacancyStore = defineStore('vacancy', () => {
     )
   }
 
+  const getCandidateMatch = (candidateId: number) => {
+    return matches.value.find(m => m.candidate_id === candidateId)
+  }
+
   return {
     vacancies,
     currentVacancy,
-    candidates,
+    matches,
     interviews,
     loading,
+    matchesLoading,
     fetchVacancies,
     fetchVacancyById,
-    createVacancy,
+    createVacancyWithMatching,
     updateVacancy,
     deleteVacancy,
-    uploadResumes,
-    fetchCandidates,
-    inviteCandidates,
+    fetchFilteredMatches,
+    rejectCandidate,
+    inviteSelectedCandidates,
     getCandidateInterview,
+    getCandidateMatch,
   }
 })

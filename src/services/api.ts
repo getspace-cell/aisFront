@@ -7,11 +7,14 @@ import type {
   User,
   Vacancy,
   Resume,
-  UploadResumesResponse,
-  InvitationResponse,
   VacancyWithQuestions,
   InterviewSubmitResponse,
-  InterviewStage1
+  InterviewStage1,
+  BulkUploadResponse,
+  VacancyMatchResponse,
+  VacancyMatchFilter,
+  VacancyCreateExtended,
+  VacancyCreateWithMatchingResponse
 } from '@/types'
 
 const BASE_URL = 'http://localhost:8000/api/v1'
@@ -43,6 +46,19 @@ export const authApi = {
     api.get<User>('/me'),
 }
 
+export const hrApi = {
+  // НОВЫЙ: Массовая загрузка резюме в базу HR
+  bulkUploadResumes: (zipFile: File) => {
+    const formData = new FormData()
+    formData.append('zip_file', zipFile)
+    return api.post<BulkUploadResponse>(
+      '/hr/candidates/bulk_upload',
+      formData,
+      { headers: { 'Content-Type': 'multipart/form-data' } }
+    )
+  },
+}
+
 export const vacancyApi = {
   getAll: () =>
     api.get<Vacancy[]>('/vacancies'),
@@ -50,8 +66,9 @@ export const vacancyApi = {
   getById: (id: number) =>
     api.get<Vacancy>(`/vacancies/${id}`),
 
-  create: (data: Partial<Vacancy>) =>
-    api.post<Vacancy>('/vacancies', data),
+  // НОВЫЙ: Создание вакансии с автоматическим анализом
+  createWithMatching: (data: VacancyCreateExtended) =>
+    api.post<VacancyCreateWithMatchingResponse>('/vacancies/create_with_matching', data),
 
   update: (id: number, data: Partial<Vacancy>) =>
     api.put<Vacancy>(`/vacancies/${id}`, data),
@@ -59,21 +76,23 @@ export const vacancyApi = {
   delete: (id: number) =>
     api.delete(`/vacancies/${id}`),
 
-  uploadResumes: (vacancyId: number, zipFile: File) => {
-    const formData = new FormData()
-    formData.append('zip_file', zipFile)
-    return api.post<UploadResumesResponse>(
-      `/vacancies/${vacancyId}/upload_resumes`,
-      formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } }
-    )
-  },
+  // НОВЫЙ: Получение отфильтрованных кандидатов
+  getFilteredCandidates: (vacancyId: number, filters: VacancyMatchFilter) =>
+    api.post<VacancyMatchResponse[]>(
+      `/vacancies/${vacancyId}/candidates/filtered`,
+      filters
+    ),
 
-  getCandidates: (vacancyId: number) =>
-    api.get<User[]>(`/vacancies/${vacancyId}/candidates`),
+  // НОВЫЙ: Отклонение кандидата
+  rejectCandidate: (vacancyId: number, candidateId: number, reason?: string) =>
+    api.post(`/vacancies/${vacancyId}/reject_candidate`, {
+      candidate_id: candidateId,
+      reason
+    }),
 
-  getCandidatesStats: (vacancyId: number) =>
-    api.get(`/vacancies/${vacancyId}/candidates/stats`),
+  // НОВЫЙ: Приглашение отобранных кандидатов
+  inviteSelected: (vacancyId: number, candidateIds: number[]) =>
+    api.post(`/vacancies/${vacancyId}/invite_selected`, candidateIds),
 
   getInterviewQuestions: (vacancyId: number) =>
     api.get<VacancyWithQuestions>(`/vacancies/${vacancyId}/interview`),
@@ -91,17 +110,6 @@ export const vacancyApi = {
 }
 
 export const interviewApi = {
-  invite: (candidateIds: number[], vacancyId: number) => {
-    const formData = new FormData()
-    candidateIds.forEach(id => formData.append('candidate_ids', id.toString()))
-    formData.append('vacancy_id', vacancyId.toString())
-    return api.post<InvitationResponse>(
-      '/interview/invite',
-      formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } }
-    )
-  },
-
   getMy: () =>
     api.get<InterviewStage1[]>('/interviews/my'),
 

@@ -10,6 +10,7 @@ export interface User {
   full_name: string
   role: UserRole
   registration_date: string
+  hr_id?: number
 }
 
 export interface Resume {
@@ -21,6 +22,21 @@ export interface Resume {
   education?: string
   work_experience?: string
   skills?: string
+
+  // Расширенные поля
+  technical_skills?: string[]
+  soft_skills?: string[]
+  languages?: Array<{ language: string; level: string }>
+  certifications?: string[]
+  projects?: Array<{ name: string; description: string; technologies: string[] }>
+  desired_position?: string
+  desired_salary?: number
+  experience_years?: number
+
+  ai_summary?: string
+  ai_strengths?: string[]
+  ai_weaknesses?: string[]
+
   created_at: string
 }
 
@@ -31,9 +47,68 @@ export interface Vacancy {
   job_description?: string
   requirements?: string
   questions?: string[]
-  candidate_ids?: number[]
+
+  // НОВЫЕ поля
+  required_technical_skills?: string[]
+  optional_technical_skills?: string[]
+  required_soft_skills?: string[]
+  required_experience_years?: number
+  required_languages?: Array<{ language: string; level: string }>
+  salary_range?: { min: number; max: number }
+
   status: VacancyStatus
   created_at: string
+}
+
+export interface VacancyMatch {
+  match_id: number
+  vacancy_id: number
+  candidate_id: number
+  candidate_name: string
+
+  overall_score: number
+  technical_match_score?: number
+  experience_match_score?: number
+  soft_skills_match_score?: number
+
+  matched_skills?: string[]
+  missing_skills?: string[]
+  ai_recommendation?: string
+  ai_pros?: string[]
+  ai_cons?: string[]
+
+  is_invited: number
+  is_rejected: number
+
+  created_at: string
+}
+
+export interface VacancyMatchResponse extends VacancyMatch { }
+
+export interface VacancyMatchFilter {
+  min_overall_score?: number
+  min_technical_score?: number
+  min_experience_score?: number
+  required_skills?: string[]
+  hide_rejected?: boolean
+  hide_invited?: boolean
+  sort_by?: string
+  sort_desc?: boolean
+}
+
+export interface VacancyCreateExtended {
+  position_title: string
+  job_description?: string
+  requirements?: string
+  questions?: string[]
+}
+
+export interface VacancyCreateWithMatchingResponse {
+  vacancy_id: number
+  position_title: string
+  message: string
+  total_candidates: number
+  matches_created: number
 }
 
 export interface InterviewStage1 {
@@ -49,12 +124,6 @@ export interface InterviewStage1 {
   soft_skills_score?: number
   confidence_score?: number
   created_at: string
-}
-
-export interface CandidateWithResume {
-  user: User
-  resume?: Resume
-  interview?: InterviewStage1
 }
 
 export interface LoginRequest {
@@ -78,31 +147,18 @@ export interface TokenResponse {
   full_name: string
 }
 
-export interface UploadResumesResponse {
+export interface BulkUploadResponse {
   message: string
-  created_candidates: Array<{
+  total_processed: number
+  successful: number
+  failed: number
+  candidates: Array<{
     user_id: number
     full_name: string
     email: string
-    login: string
-    password?: string
-    status: 'new' | 'existing'
+    desired_position?: string
+    experience_years?: number
   }>
-  total_processed: number
-  new_users: number
-  existing_users: number
-  errors: number
-  error_details?: Array<{ resume: string; error: string }>
-}
-
-export interface InvitationResponse {
-  message: string
-  total_invited: number
-  successful_invites: number
-  failed_invites: number
-  failed_emails: string[]
-  created_interviews: number
-  interview_ids: number[]
 }
 
 export interface VacancyWithQuestions {
