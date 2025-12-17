@@ -40,6 +40,7 @@ export interface Resume {
   created_at: string
 }
 
+// НОВАЯ структура вакансии с критериями
 export interface Vacancy {
   vacancy_id: number
   hr_id: number
@@ -47,35 +48,56 @@ export interface Vacancy {
   job_description?: string
   requirements?: string
   questions?: string[]
+  status: VacancyStatus
+  created_at: string
 
-  // НОВЫЕ поля
+  // НОВЫЕ ПОЛЯ - критерии отбора
+  min_experience_years?: number
+  max_experience_years?: number
+  min_age?: number
+  max_age?: number
+  education_required?: number // 0 или 1
+  education_level?: string
   required_technical_skills?: string[]
   optional_technical_skills?: string[]
   required_soft_skills?: string[]
-  required_experience_years?: number
-  required_languages?: Array<{ language: string; level: string }>
-  salary_range?: { min: number; max: number }
+  required_languages?: Array<{ language: string; min_level: string }>
+  min_salary?: number
+  max_salary?: number
 
-  status: VacancyStatus
-  created_at: string
+  // Веса для расчета скора
+  weight_experience?: number
+  weight_technical_skills?: number
+  weight_soft_skills?: number
+  weight_languages?: number
 }
 
+// НОВАЯ структура соответствия
 export interface VacancyMatch {
   match_id: number
   vacancy_id: number
   candidate_id: number
   candidate_name: string
 
+  // Детальные оценки (0-100)
   overall_score: number
-  technical_match_score?: number
-  experience_match_score?: number
-  soft_skills_match_score?: number
+  experience_score: number
+  technical_skills_score: number
+  soft_skills_score: number
+  language_score: number
+  education_score: number
+  age_score: number
 
-  matched_skills?: string[]
-  missing_skills?: string[]
-  ai_recommendation?: string
-  ai_pros?: string[]
-  ai_cons?: string[]
+  // Детали совпадений
+  matched_technical_skills?: string[]
+  missing_technical_skills?: string[]
+  matched_soft_skills?: string[]
+  matched_languages?: string[]
+
+  // AI-анализ (для справки)
+  ai_summary?: string
+  ai_strengths?: string[]
+  ai_weaknesses?: string[]
 
   is_invited: number
   is_rejected: number
@@ -96,11 +118,38 @@ export interface VacancyMatchFilter {
   sort_desc?: boolean
 }
 
-export interface VacancyCreateExtended {
+// НОВЫЙ интерфейс для создания вакансии с критериями
+export interface LanguageRequirement {
+  language: string
+  min_level: 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2'
+}
+
+export interface VacancyCreateWithCriteria {
+  // Базовая информация
   position_title: string
   job_description?: string
   requirements?: string
   questions?: string[]
+
+  // Критерии отбора
+  min_experience_years: number
+  max_experience_years?: number
+  min_age?: number
+  max_age?: number
+  education_required: boolean
+  education_level?: string
+  required_technical_skills: string[]
+  optional_technical_skills: string[]
+  required_soft_skills: string[]
+  required_languages: LanguageRequirement[]
+  min_salary?: number
+  max_salary?: number
+
+  // Веса (опционально)
+  weight_experience?: number
+  weight_technical_skills?: number
+  weight_soft_skills?: number
+  weight_languages?: number
 }
 
 export interface VacancyCreateWithMatchingResponse {
@@ -109,7 +158,12 @@ export interface VacancyCreateWithMatchingResponse {
   message: string
   total_candidates: number
   matches_created: number
+  algorithm: string
 }
+
+
+
+
 
 export interface InterviewStage1 {
   interview1_id: number

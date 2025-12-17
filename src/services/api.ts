@@ -13,7 +13,7 @@ import type {
   BulkUploadResponse,
   VacancyMatchResponse,
   VacancyMatchFilter,
-  VacancyCreateExtended,
+  VacancyCreateWithCriteria,
   VacancyCreateWithMatchingResponse
 } from '@/types'
 
@@ -66,9 +66,9 @@ export const vacancyApi = {
   getById: (id: number) =>
     api.get<Vacancy>(`/vacancies/${id}`),
 
-  // НОВЫЙ: Создание вакансии с автоматическим анализом
-  createWithMatching: (data: VacancyCreateExtended) =>
-    api.post<VacancyCreateWithMatchingResponse>('/vacancies/create_with_matching', data),
+  // НОВЫЙ: Создание вакансии с критериями и автоматическим анализом
+  createWithCriteria: (data: VacancyCreateWithCriteria) =>
+    api.post<VacancyCreateWithMatchingResponse>('/vacancies/with-criteria', data),
 
   update: (id: number, data: Partial<Vacancy>) =>
     api.put<Vacancy>(`/vacancies/${id}`, data),
@@ -78,9 +78,9 @@ export const vacancyApi = {
 
   // НОВЫЙ: Получение отфильтрованных кандидатов
   getFilteredCandidates: (vacancyId: number, filters: VacancyMatchFilter) =>
-    api.post<VacancyMatchResponse[]>(
+    api.get<VacancyMatchResponse[]>(
       `/vacancies/${vacancyId}/candidates/filtered`,
-      filters
+      { params: filters }
     ),
 
   // НОВЫЙ: Отклонение кандидата

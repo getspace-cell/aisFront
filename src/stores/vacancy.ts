@@ -5,7 +5,7 @@ import type {
   Vacancy,
   VacancyMatch,
   VacancyMatchFilter,
-  VacancyCreateExtended,
+  VacancyCreateWithCriteria,
   InterviewStage1
 } from '@/types'
 import { vacancyApi, interviewApi } from '@/services/api'
@@ -44,10 +44,10 @@ export const useVacancyStore = defineStore('vacancy', () => {
     }
   }
 
-  const createVacancyWithMatching = async (vacancyData: VacancyCreateExtended) => {
+  const createVacancyWithCriteria = async (vacancyData: VacancyCreateWithCriteria) => {
     loading.value = true
     try {
-      const { data } = await vacancyApi.createWithMatching(vacancyData)
+      const { data } = await vacancyApi.createWithCriteria(vacancyData)
 
       // Обновляем список вакансий
       await fetchVacancies()
@@ -146,8 +146,8 @@ export const useVacancyStore = defineStore('vacancy', () => {
     candidateIds: number[]
   ) => {
     try {
-      console.log('жопа хуй')
       const { data } = await vacancyApi.inviteSelected(vacancyId, candidateIds)
+
       // Обновляем локальное состояние
       candidateIds.forEach(candidateId => {
         const match = matches.value.find(m =>
@@ -185,7 +185,7 @@ export const useVacancyStore = defineStore('vacancy', () => {
     matchesLoading,
     fetchVacancies,
     fetchVacancyById,
-    createVacancyWithMatching,
+    createVacancyWithCriteria,
     updateVacancy,
     deleteVacancy,
     fetchFilteredMatches,

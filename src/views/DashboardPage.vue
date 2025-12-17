@@ -5,6 +5,9 @@ import { useVacancyStore } from '@/stores/vacancy'
 import { hrApi, userApi } from '@/services/api'
 import HeaderComponent from '@/components/HeaderComponent.vue'
 import type { User } from '@/types'
+import CreateVacancyModal from '@/components/CreateVacancyModal.vue'
+import type { VacancyCreateWithCriteria } from '@/types'
+
 
 const router = useRouter()
 const vacancyStore = useVacancyStore()
@@ -96,7 +99,7 @@ const removeQuestion = (index: number) => {
   newVacancy.value.questions.splice(index, 1)
 }
 
-const handleCreateVacancy = async () => {
+const handleCreateVacancy = async (vacancyData: VacancyCreateWithCriteria) => {
   if (candidates.value.length === 0) {
     alert('Сначала загрузите резюме кандидатов!')
     return
@@ -104,24 +107,11 @@ const handleCreateVacancy = async () => {
 
   creatingVacancy.value = true
   try {
-    const questions = newVacancy.value.questions.filter(q => q.trim())
-
-    await vacancyStore.createVacancyWithMatching({
-      position_title: newVacancy.value.position_title,
-      job_description: newVacancy.value.job_description || undefined,
-      requirements: newVacancy.value.requirements || undefined,
-      questions: questions.length > 0 ? questions : undefined,
-    })
+    const result = await vacancyStore.createVacancyWithCriteria(vacancyData)
 
     showCreateModal.value = false
-    newVacancy.value = {
-      position_title: '',
-      job_description: '',
-      requirements: '',
-      questions: [''],
-    }
 
-    alert('Вакансия создана! Кандидаты автоматически проанализированы.')
+    alert(`Вакансия создана! Проанализировано ${result.matches_created} кандидатов (${result.algorithm})`)
   } catch (error: any) {
     console.error('Failed to create vacancy:', error)
     alert(error.response?.data?.detail || 'Ошибка при создании вакансии')
@@ -294,8 +284,8 @@ onMounted(async () => {
             <h3 class="text-xl font-semibold text-gray-700 mb-2">Нет вакансий</h3>
             <p class="text-gray-500 mb-6">
               {{ candidates.length === 0
-                ? 'Сначала загрузите резюме кандидатов'
-                : 'Создайте первую вакансию для начала работы' }}
+              ? 'Сначала загрузите резюме кандидатов'
+              : 'Создайте первую вакансию для начала работы' }}
             </p>
             <button v-if="candidates.length > 0" @click="showCreateModal = true"
               class="px-6 py-3 bg-linear-to-r from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition font-medium">
@@ -350,104 +340,8 @@ onMounted(async () => {
     </main>
 
     <!-- Create Vacancy Modal -->
-    <div v-if="showCreateModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-6 z-50"
-      @click.self="showCreateModal = false">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        <div class="p-8">
-          <div class="flex items-center justify-between mb-6">
-            <div>
-              <h2 class="text-2xl font-bold text-gray-800">Создать вакансию</h2>
-              <p class="text-sm text-gray-600 mt-1">Система автоматически проанализирует всех кандидатов</p>
-            </div>
-            <button @click="showCreateModal = false" class="text-gray-400 hover:text-gray-600 transition">
-              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          <form @submit.prevent="handleCreateVacancy" class="space-y-6">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">
-                Название должности *
-              </label>
-              <input v-model="newVacancy.position_title" type="text" required
-                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                placeholder="Senior Backend Developer" />
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">
-                Описание работы
-              </label>
-              <textarea v-model="newVacancy.job_description" rows="4"
-                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition resize-none"
-                placeholder="Разработка высоконагруженных систем..."></textarea>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">
-                Требования
-              </label>
-              <textarea v-model="newVacancy.requirements" rows="4"
-                class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition resize-none"
-                placeholder="Python 3.9+, FastAPI, PostgreSQL, Docker, опыт 5+ лет"></textarea>
-            </div>
-
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-2">
-                Вопросы для интервью
-              </label>
-              <div class="space-y-3">
-                <div v-for="(_, index) in newVacancy.questions" :key="index" class="flex gap-2">
-                  <input v-model="newVacancy.questions[index]" type="text"
-                    class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition"
-                    :placeholder="`Вопрос ${index + 1}`" />
-                  <button type="button" @click="removeQuestion(index)"
-                    class="px-3 text-red-600 hover:text-red-700 transition">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-              <button type="button" @click="addQuestion"
-                class="mt-3 px-4 py-2 text-blue-600 hover:text-blue-700 border border-blue-300 rounded-lg hover:bg-blue-50 transition text-sm font-medium">
-                + Добавить вопрос
-              </button>
-            </div>
-
-            <div class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-              <div class="flex gap-3">
-                <svg class="w-5 h-5 text-blue-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <div>
-                  <h4 class="text-sm font-medium text-blue-900">AI-анализ кандидатов</h4>
-                  <p class="text-sm text-blue-800 mt-1">
-                    После создания вакансии система автоматически проанализирует всех {{ candidates.length }} кандидатов
-                    и выставит оценки соответствия. Это может занять несколько минут.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div class="flex gap-3 pt-4">
-              <button type="button" @click="showCreateModal = false"
-                class="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition font-medium">
-                Отмена
-              </button>
-              <button type="submit" :disabled="creatingVacancy"
-                class="flex-1 px-6 py-3 bg-linear-to-br from-blue-600 to-purple-600 text-white rounded-lg hover:shadow-lg transition font-medium disabled:opacity-50">
-                {{ creatingVacancy ? 'Создание и анализ...' : 'Создать' }}
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
+    <CreateVacancyModal v-if="showCreateModal" :candidates-count="candidates.length" @close="showCreateModal = false"
+      @create="handleCreateVacancy" />
 
     <!-- Upload Result Modal -->
     <div v-if="showUploadResult" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-6 z-50"
